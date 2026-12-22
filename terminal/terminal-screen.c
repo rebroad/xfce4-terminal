@@ -61,6 +61,10 @@
 /* taken from gnome-terminal (terminal-screen.c) */
 #define SPAWN_TIMEOUT (30 * 1000 /* 30 s*/)
 
+/* coalesce rapid OSC window-title updates without exceeding 250 ms */
+#define TITLE_UPDATE_INTERVAL_MS 250
+#define TITLE_UPDATE_INTERVAL_US ((gint64) TITLE_UPDATE_INTERVAL_MS * 1000)
+
 /* minimum terminal dimensions */
 #define MIN_COLUMNS 4
 #define MIN_ROWS 1
@@ -255,6 +259,7 @@ struct _TerminalScreen
 
   guint contents_changed_id;
   guint title_update_id;
+  gint64 last_title_update_time;
   guint activity_timeout_id;
   time_t activity_resize_time;
 
@@ -1480,6 +1485,13 @@ terminal_screen_update_text_blink_mode (TerminalScreen *screen)
 static void
 terminal_screen_update_title (TerminalScreen *screen)
 {
+  if (screen->title_update_id != 0)
+    {
+      g_source_remove (screen->title_update_id);
+      screen->title_update_id = 0;
+    }
+
+  screen->last_title_update_time = g_get_monotonic_time ();
   g_object_notify (G_OBJECT (screen), "title");
 }
 
@@ -1641,12 +1653,26 @@ static void
 terminal_screen_vte_window_title_changed (VteTerminal *terminal,
                                           TerminalScreen *screen)
 {
+  gint64 elapsed;
+  gint64 remaining;
+
   g_return_if_fail (VTE_IS_TERMINAL (terminal));
   g_return_if_fail (TERMINAL_IS_SCREEN (screen));
 
-  /* Coalesce animated OSC title updates while keeping the displayed title fresh. */
-  if (screen->title_update_id == 0)
-    screen->title_update_id = g_timeout_add (250, terminal_screen_title_update_timeout, screen);
+  if (screen->title_update_id != 0)
+    return;
+
+  elapsed = g_get_monotonic_time () - screen->last_title_update_time;
+  if (screen->last_title_update_time == 0 || elapsed >= TITLE_UPDATE_INTERVAL_US)
+    {
+      terminal_screen_update_title (screen);
+      return;
+    }
+
+  remaining = TITLE_UPDATE_INTERVAL_US - elapsed;
+  screen->title_update_id = g_timeout_add ((guint) ((remaining + 999) / 1000),
+                                            terminal_screen_title_update_timeout,
+                                            screen);
 }
 
 
