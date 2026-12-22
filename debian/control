@@ -1,0 +1,33 @@
+Source: xfce4-terminal
+Section: xfce
+Priority: optional
+Maintainer: Debian Xfce Maintainers <debian-xfce@lists.debian.org>
+Uploaders: Yves-Alexis Perez <corsac@debian.org>
+Build-Depends: debhelper-compat (= 13),
+               gettext,
+               libglib2.0-dev,
+               libx11-dev,
+               libgtk-3-dev,
+               libpcre2-dev,
+               libutempter-dev,
+               libxfconf-0-dev,
+               libvte-2.91-dev,
+               libxfce4ui-2-dev,
+               meson,
+               ninja-build,
+               xsltproc
+Rules-Requires-Root: no
+Standards-Version: 4.6.2
+Homepage: https://docs.xfce.org/apps/terminal/start
+Vcs-Git: https://github.com/rebroad/xfce4-terminal.git -b codex/title-update-250ms
+Vcs-Browser: https://github.com/rebroad/xfce4-terminal/tree/codex/title-update-250ms
+
+Package: xfce4-terminal
+Architecture: any
+Depends: ${misc:Depends}, ${shlibs:Depends}, ${perl:Depends}, exo-utils
+Provides: x-terminal-emulator
+Recommends: default-dbus-session-bus | dbus-session-bus
+Description: Xfce terminal emulator
+ This package contains Terminal, which is a lightweight and easy to use
+ terminal emulator for X11. It was created to fit nicely into the Xfce
+ desktop environment, but it also fits nice with other environments.
