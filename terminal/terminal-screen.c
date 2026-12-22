@@ -254,6 +254,7 @@ struct _TerminalScreen
   guint has_random_bg_color : 1;
 
   guint contents_changed_id;
+  guint title_update_id;
   guint activity_timeout_id;
   time_t activity_resize_time;
 
@@ -452,6 +453,8 @@ terminal_screen_finalize (GObject *object)
     g_source_remove (screen->activity_timeout_id);
   if (screen->contents_changed_id != 0)
     g_source_remove (screen->contents_changed_id);
+  if (screen->title_update_id != 0)
+    g_source_remove (screen->title_update_id);
 
   /* detach from preferences */
   g_signal_handlers_disconnect_by_func (screen->preferences,
@@ -1621,6 +1624,19 @@ terminal_screen_vte_selection_changed (VteTerminal *terminal,
 
 
 
+static gboolean
+terminal_screen_title_update_timeout (gpointer data)
+{
+  TerminalScreen *screen = data;
+
+  screen->title_update_id = 0;
+  terminal_screen_update_title (screen);
+
+  return G_SOURCE_REMOVE;
+}
+
+
+
 static void
 terminal_screen_vte_window_title_changed (VteTerminal *terminal,
                                           TerminalScreen *screen)
@@ -1628,7 +1644,9 @@ terminal_screen_vte_window_title_changed (VteTerminal *terminal,
   g_return_if_fail (VTE_IS_TERMINAL (terminal));
   g_return_if_fail (TERMINAL_IS_SCREEN (screen));
 
-  terminal_screen_update_title (screen);
+  /* Coalesce animated OSC title updates while keeping the displayed title fresh. */
+  if (screen->title_update_id == 0)
+    screen->title_update_id = g_timeout_add (250, terminal_screen_title_update_timeout, screen);
 }
 
 
